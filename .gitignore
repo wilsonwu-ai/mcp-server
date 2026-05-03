@@ -172,5 +172,9 @@ cython_debug/
 
 .DS_Store
 
+# Local scratch / experiments — never commit
+scratch.py
+scratch_*.py
+
 # Ignore vscode
 .vscode/

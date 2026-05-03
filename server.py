@@ -1,8 +1,10 @@
+import asyncio
 import json
 import os
 import httpx
 import logging
 import sys
+import yfinance as yf
 from mcp.server.fastmcp import FastMCP
 from dotenv import load_dotenv
 
@@ -364,6 +366,45 @@ async def get_sec_filings(
 
     # Stringify the SEC filings
     return json.dumps(filings, indent=2)
+
+
+@mcp.tool()
+async def get_financials_snapshot(ticker: str) -> str:
+    """Get a one-shot summary of a company's key valuation and profitability metrics.
+
+    Faster than calling get_income_statements + get_balance_sheets + get_cash_flow_statements
+    separately. Use this for quick screening, peer comparisons, or when the user asks
+    "how is X doing financially?" Returns current price, market cap, P/E, TTM revenue,
+    gross/operating margins, TTM free cash flow, and YoY revenue growth.
+
+    Data source: Yahoo Finance (via yfinance). No API key required. Works for US-listed
+    equities (e.g. TOST, PAR, OLO, FI, SQ, FOUR, LSPD).
+
+    Args:
+        ticker: Ticker symbol (e.g. TOST, PAR, FI)
+    """
+    fields = [
+        "currentPrice",
+        "marketCap",
+        "trailingPE",
+        "totalRevenue",
+        "grossMargins",
+        "operatingMargins",
+        "freeCashflow",
+        "revenueGrowth",
+    ]
+
+    try:
+        info = await asyncio.to_thread(lambda: yf.Ticker(ticker).info)
+    except Exception as e:
+        return json.dumps({"error": f"Failed to fetch data for {ticker}: {e}"})
+
+    if not info or not info.get("currentPrice"):
+        return json.dumps({"error": f"No data available for ticker '{ticker}'. Check the symbol is correct and listed on a US exchange."})
+
+    snapshot = {"ticker": ticker.upper(), **{k: info.get(k) for k in fields}}
+    return json.dumps(snapshot, indent=2)
+
 
 if __name__ == "__main__":
     # Log server startup
